@@ -8,6 +8,11 @@ while ! nc -z db 5432; do
 done
 echo "PostgreSQL started"
 
+# Запуск юнит-тестов перед деплоем
+echo "Running tests..."
+env PYTHONPATH=. pytest tests/
+echo "Tests passed successfully"
+
 # Применение миграций
 echo "Running migrations..."
 alembic upgrade head
