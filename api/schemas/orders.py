@@ -1,20 +1,34 @@
-from pydantic import BaseModel
-from decimal import Decimal
 import uuid
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
 from domain.enums import OrderStatus
 
+
 class OrderBase(BaseModel):
-    """Базовая схема заказа"""
-    amount: Decimal
+    """Базовая модель данных заказа."""
+
+    amount: Decimal = Field(
+        ...,
+        gt=0,
+        description="Итоговая сумма заказа. Должна быть больше нуля.",
+        examples=[2500.00],
+    )
+
 
 class OrderCreate(OrderBase):
-    """Схема для создания заказа"""
-    pass
+    """Модель для запроса на создание нового заказа."""
+
 
 class OrderResponse(OrderBase):
-    """Схема для ответа с данными заказа"""
-    id: uuid.UUID
-    status: OrderStatus
+    """Модель ответа, содержащая детали заказа."""
+
+    id: uuid.UUID = Field(..., description="Уникальный идентификатор заказа в системе.")
+    status: OrderStatus = Field(
+        ...,
+        description="Текущий статус оплаты заказа (not_paid, partially_paid, paid).",
+    )
 
     class Config:
         from_attributes = True

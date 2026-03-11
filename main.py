@@ -1,6 +1,10 @@
-from fastapi import FastAPI
-from api.routes import orders, payments, bank_mock
+"""Точка входа (Entrypoint) для FastAPI приложения."""
+
 import logging
+
+from fastapi import FastAPI
+
+from api.routes import bank_mock, orders, payments
 
 logging.basicConfig(level=logging.INFO)
 
@@ -12,6 +16,7 @@ app.include_router(orders.router)
 app.include_router(payments.router)
 # Подключение роутера банковской заглушки для эмуляции эквайринга
 app.include_router(bank_mock.router)
+
 
 @app.get("/health")
 async def health_check():

@@ -1,15 +1,24 @@
+"""RabbitMQ воркер для проверки статуса платежей в фоне."""
+
 import asyncio
-import logging
 import json
+import logging
 import uuid
-from infrastructure.rabbitmq import get_rabbitmq_connection
+
 from core.database import AsyncSessionLocal
+from infrastructure.rabbitmq import get_rabbitmq_connection, publish_check_payment_task
 from services.payment_service import PaymentService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 async def process_message(message):
+    """
+    Обрабатывает одно входящее сообщение из очереди RabbitMQ.
+    Если платеж все еще в процессе, возвращает задачу обратно в очередь
+    во избежание блокировки.
+    """
     async with message.process():
         data = json.loads(message.body)
         payment_id_str = data.get("payment_id")
@@ -28,16 +37,20 @@ async def process_message(message):
             resolved = await service.sync_external_payment(payment_id, external_id)
 
             if not resolved:
-                # В случае, если статус платежа еще не определен (например, ожидает подтверждения банком),
-                # повторяем проверку через заданный интервал времени.
-                logger.info("Payment %s still pending or temp error. Retrying later...", payment_id)
-                from infrastructure.rabbitmq import publish_check_payment_task
+                # Статус платежа еще не определен банком.
+                # Повторяем проверку через заданный интервал времени.
+                logger.info("Payment %s still pending. Retrying later...", payment_id)
                 await asyncio.sleep(2)
                 await publish_check_payment_task(str(payment_id), external_id)
             else:
                 logger.info("Payment %s resolved and finalized.", payment_id)
 
+
 async def start_worker():
+    """
+    Точка входа для запуска воркера. Устанавливает соединение с RabbitMQ,
+    начинает прослушку очереди и вызывает 'process_message' для каждой задачи.
+    """
     logger.info("Starting RabbitMQ worker...")
     connection = await get_rabbitmq_connection()
     async with connection:
@@ -51,6 +64,7 @@ async def start_worker():
             async for message in queue_iter:
                 # Обработка сообщения
                 await process_message(message)
+
 
 if __name__ == "__main__":
     asyncio.run(start_worker())
